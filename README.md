@@ -1,8 +1,8 @@
-# DeepSeek-V4.1-Flash KV page packing and 1M context on DGX Spark / GB10 with x86 RTX 3090 offload
+# DeepSeek-V4.1-Flash KV page packing on DGX Spark / GB10 with x86 RTX 3090 offload
 
 > **Retired.** This is a part of a build that is no longer run, kept as a record of the method; for two DGX Sparks use [DGX 2X AmPLIfy](https://github.com/ProprietaryLegal/DGX-2X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2).
 
-An experimental overlay for the HeNryous serving image combines KV page packing, head-node memory switches, and a longer context limit. It targets two DGX Spark (GB10) nodes plus an x86 offload host with RTX 3090s. GB10 validation in progress.
+An experimental overlay for the HeNryous serving image combines KV page packing, head-node memory switches, and a longer context limit. It targets two DGX Spark (GB10) nodes plus an x86 offload host with RTX 3090s. The deployed context limit was 327,680 tokens.
 
 **Hugging Face:** [Card and files](https://huggingface.co/ProprietaryLegal/dsv41-kv-page-packing-1m) · **DGX sPLIce:** [GitHub](https://github.com/ProprietaryLegal/DGX-sPLIce-DeepSeek-V4.1-Flash-2xDGX-Spark-2xRTX3090-drafter-x86-offload) · **Collection:** [All entries](https://huggingface.co/collections/ProprietaryLegal/deepseek-v41-flash-on-2x-dgx-spark-x86-offload-6adab604a517b426ded3916e)
 
@@ -12,18 +12,12 @@ An experimental overlay for the HeNryous serving image combines KV page packing,
 
 <!-- pli:blurb:end -->
 
-<!-- pli:update:2026-10-27:start -->
-
-**Update 2026-10-27:** the full DSV41 source is now public — [dsv41-offload](https://github.com/ProprietaryLegal/dsv41-offload) (every component; `production`, `main` and per-experiment `lane/*` branches), with focused repos for the [measurement harness](https://github.com/ProprietaryLegal/dsv41-window-harness) and [sampled drafting](https://github.com/ProprietaryLegal/dsv41-sampled-drafting). Status and lessons: [2026-10-27 post](https://github.com/ProprietaryLegal/pli-labs/blob/main/research/dgx-spark-offload/2026-10-27-status-and-code.md).
-
-<!-- pli:update:2026-10-27:end -->
-
+The [October 27 source archive](https://github.com/ProprietaryLegal/dsv41-offload) includes the production snapshot and experiment branches.
+See the [measurement harness](https://github.com/ProprietaryLegal/dsv41-window-harness), [sampled drafting](https://github.com/ProprietaryLegal/dsv41-sampled-drafting) and [October 27 project report](https://github.com/ProprietaryLegal/pli-labs/blob/main/research/dgx-spark-offload/2026-10-27-status-and-code.md).
 
 ## Status
 
-2026-10-23 — KV page packing validated on GB10 at 327,680 (production promotion pending); 524,288 serves correctly but is held for a prefill regression under investigation.
-
-1,048,576 (1M) was not tested on GB10 in this window.
+Packing entered service on October 23, 2026 at 327,680 tokens. At 524,288, correctness checks passed, but some starts showed slower cold prefill. Testing at that limit ended on October 26 without a deployment or a confirmed cause. The project dropped the 1,048,576-token (1M) test before running it on GB10.
 
 ## What it is
 
@@ -43,13 +37,9 @@ Use it in a supervised test window when a matching base image and remote-drafter
 
 Complete the shorter-context inertness, packing, corruption, prefix-identity, memory, and forced-pressure checks before combining this overlay with prefix storage or scheduling changes. Validate combinations separately, even where their mounted files do not overlap.
 
-The validated 327,680 configuration is a candidate for more KV capacity, with production promotion pending. Keep 524,288 in supervised testing while its cold-prefill regression is investigated; 1M remains untested on GB10.
-
 ## When not to use it
 
-Do not use it as a qualified production upgrade or as evidence of improved decode speed. Allocator arithmetic does not establish usable request concurrency. Avoid an unreviewed image revision, mismatched switches across ranks, or a longer context limit that the remote drafter cannot serve.
-
-Do not promote 524,288 while its prefill hold remains: cold single-stream prefill was about +35 % at the measured prompt lengths, including shorter prompts. Do not treat the repository's 1M name as a tested GB10 context limit.
+These results do not establish a decode speedup. Allocator arithmetic does not establish usable request concurrency. Avoid an unreviewed image revision, mismatched switches across ranks, or a longer context limit that the remote drafter cannot serve.
 
 Keep NVFP4 KV disabled. It is present only because the upstream patch chain depends on its code. Keep the optional KV-display switch disabled because its display module is not shipped.
 
@@ -87,7 +77,7 @@ Measured on the same date, hardware and served model at `max-model-len=524288`, 
 |---|---|
 | GPU KV cache | 2,820,756 tokens (5.38× full request length; a capacity ratio) |
 | Decode | Unchanged versus the packed 327,680 configuration |
-| Cold single-stream prefill, measured prompt lengths | About +35 %; held for investigation |
+| Cold single-stream prefill, measured prompt lengths | About +35 % in this test |
 | Cold-prefill TTFT, 150K | 93 s versus 69 s |
 | Cold-prefill TTFT, 32K | 20 s versus 15 s |
 | 500K single request | TTFT 322 s; decode 48 tok/s |
@@ -99,8 +89,6 @@ Correctness checks:
 - Greedy and logit A/B checks at 327,680 were within the engine's own run-to-run floor.
 - Forced pool pressure at 1.5 GiB/rank exercised preemption and eviction; all needles were found.
 - At 524,288, needles at 450K and 500K, prefix identity, and the corruption set all passed.
-
-The 524,288 prefill regression is under investigation. A prefill path whose cost may scale with `max-model-len` is a hypothesis; the cause is not proven. 1,048,576 (1M) was not tested on GB10 in this window.
 
 ## Upstream claims
 
@@ -136,7 +124,7 @@ This is a source overlay for integration with an existing deployment, not a comp
 
 - Start with every added switch unset and the base context limit. Use `verify-running --expect ""` with both node arguments to verify the actual mounted bytes and absence of added runtime overrides. Compare allocator lines, greedy output, and prefix identity against the same worker and serving configuration without the overlay. Stop if the overlay is not inert.
 
-- Only then opt into the candidate runtime settings on both ranks:
+- Only then enable the packing settings on both ranks:
 
    ```text
    VLLM_DSV41_KV_PAIR=3
@@ -158,9 +146,7 @@ Remove the overlay bind mounts and its runtime-variable overrides from both node
 
 ## Limits and known issues
 
-- **Production promotion is pending at 327,680 despite successful GB10 validation.** These bounded checks do not qualify other images, workloads, or overlay combinations.
-- **524,288 is held for a prefill regression under investigation.** Correctness passed and decode was unchanged, but cold single-stream prefill was about +35 % at the measured prompt lengths: 150K TTFT 93 s versus 69 s; 32K 20 s versus 15 s. The cause is not proven.
-- **1,048,576 (1M) was not tested on GB10 in this window.** No result at 524,288 qualifies the larger limit.
+- These checks apply only to the image, workloads and overlay combinations tested. The 1M name describes the experimental preset.
 - Packing changes prefix-hit granularity while hashes retain their existing granularity. A hit can need more prompt work. The optional EAGLE trailing-block-drop override has no effect with bounded sliding-window replay in the reviewed serve and stays off.
 - The ungated state-bucket split is inert for this model because its compressor-ring caches have one page size. That conclusion does not rely on the KV record format.
 - `test_stage_overlay.sh` assumes the original repository layout, root deployment settings, the full generated config set and its bases, and an unpacked base-image source tree. These are not all included. `make_configs.py --check` also resolves paths through that original layout. Neither is a self-contained standalone suite here.
