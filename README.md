@@ -1,10 +1,12 @@
 # DeepSeek-V4.1-Flash KV page packing on DGX Spark / GB10 with x86 RTX 3090 offload
 
-> **Retired.** This is a part of a build that is no longer run, kept as a record of the method; for two DGX Sparks use [DGX 2X AmPLIfy](https://github.com/ProprietaryLegal/DGX-2X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2).
+> **Retired.** PLI Labs retired DGX sPLIce for DeepSeek-V4.1-Flash-1017 on November 5, 2026. For DeepSeek-V4.1-Flash-1214 on two DGX Sparks, see [DGX Megaspeed Honeypot](https://github.com/ProprietaryLegal/DGX-MegaSpeed-Honeypot-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2) ([weights](https://huggingface.co/ProprietaryLegal/DGX-MegaSpeed-Honeypot-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2)).
 
 An experimental overlay for the HeNryous serving image combines KV page packing, head-node memory switches, and a longer context limit. It targets two DGX Spark (GB10) nodes plus an x86 offload host with RTX 3090s. The deployed context limit was 327,680 tokens.
 
-**Hugging Face:** [Card and files](https://huggingface.co/ProprietaryLegal/dsv41-kv-page-packing-1m) · **DGX sPLIce:** [GitHub](https://github.com/ProprietaryLegal/DGX-sPLIce-DeepSeek-V4.1-Flash-2xDGX-Spark-2xRTX3090-drafter-x86-offload) · **Collection:** [All entries](https://huggingface.co/collections/ProprietaryLegal/deepseek-v41-flash-on-2x-dgx-spark-x86-offload-6adab604a517b426ded3916e)
+**Hugging Face:** [Card and files](https://huggingface.co/ProprietaryLegal/dsv41-kv-page-packing-1m) · **DGX sPLIce:** [GitHub](https://github.com/ProprietaryLegal/DGX-sPLIce-DeepSeek-V4.1-Flash-2xDGX-Spark-2xRTX3090-drafter-x86-offload) · **Collection:** [All entries](https://huggingface.co/collections/ProprietaryLegal/deepseek-v41-flash-on-two-dgx-sparks)
+
+The CPU checks run separately. Serving requires the pinned image and the remote drafter. The 1M preset never ran on GB10.
 
 <!-- pli:blurb:start -->
 
@@ -194,7 +196,7 @@ python3 -B code/kvpack/prefix_identity.py --dry-run --n 8000 --data-dir /data/pu
 python3 -B code/kvpack/needle.py --dry-run --ctx 8000 --data-dir /data/public-corpus
 ```
 
-The corpus needs `opinions_cl.jsonl` and `filings_recap.jsonl`; dry-run token counts are estimates. These checks are not model recall or hardware correctness tests.
+Supply CourtListener opinions in `opinions_cl.jsonl` and RECAP filings in `filings_recap.jsonl`, one JSON object with a `text` field per line. The [benchmark tools](https://github.com/ProprietaryLegal/dsv41-longctx-bench-tools) describe the schema. The corpus is separate. Dry-run token counts are estimates. These checks are not model recall or hardware correctness tests.
 
 CPU checks passed after the review fixes. To reproduce the original-layout regression suite, first reconstruct the original `offload/kvpack` layout with its root deployment settings, both base configs, all generated configs, pinned donor, and unpacked source tree. Then run from that deployment root:
 
@@ -226,7 +228,7 @@ HeNryous's patches, the vLLM sources, and the image plugin are Apache-2.0. The a
 | Exact acceptance ceiling | [Repository](https://github.com/ProprietaryLegal/dsv41-exact-acceptance-ceiling) | [Card](https://huggingface.co/ProprietaryLegal/dsv41-exact-acceptance-ceiling) |
 | Findings | [Repository](https://github.com/ProprietaryLegal/dsv41-spark-offload-findings) | [Card](https://huggingface.co/ProprietaryLegal/dsv41-spark-offload-findings) |
 
-Also see the [HeNryous image fork](https://github.com/ProprietaryLegal/deepseek-v41-1017-dgx-spark), [sudoingX recipe fork](https://github.com/ProprietaryLegal/dgx-spark-deepseek-v41), [research hub](https://github.com/ProprietaryLegal/pli-labs/tree/main/research/dgx-spark-offload), and [HF collection](https://huggingface.co/collections/ProprietaryLegal/deepseek-v41-flash-on-2x-dgx-spark-x86-offload-6adab604a517b426ded3916e).
+Also see the [HeNryous image fork](https://github.com/ProprietaryLegal/deepseek-v41-1017-dgx-spark/tree/pli/dgx-spark-offload), [sudoingX recipe fork](https://github.com/ProprietaryLegal/dgx-spark-deepseek-v41), [research hub](https://github.com/ProprietaryLegal/pli-labs/tree/main/research/dgx-spark-offload), and [HF collection](https://huggingface.co/collections/ProprietaryLegal/deepseek-v41-flash-on-two-dgx-sparks).
 
 <!-- pli:footer:start -->
 
